@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, Sparkles } from "lucide-react";
 
 interface Workflow {
   id: number;
@@ -12,12 +12,22 @@ interface Workflow {
   is_active: boolean;
 }
 
+interface AIRequestSuggestion {
+  title: string;
+  description: string;
+  category: string;
+  priority: "low" | "medium" | "high";
+  reason: string;
+}
+
 export default function CreateRequestForm() {
   const router = useRouter();
 
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [loadingWorkflows, setLoadingWorkflows] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiReason, setAiReason] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -64,6 +74,63 @@ export default function CreateRequestForm() {
       ...form,
       [e.target.name]: e.target.value,
     });
+
+    if (e.target.name === "description") {
+      setAiReason("");
+    }
+  }
+
+  async function handleGenerateAI() {
+    setError("");
+    setSuccess("");
+    setAiReason("");
+
+    if (form.description.trim().length < 10) {
+      setError("Please enter at least 10 characters in the description before using AI.");
+      return;
+    }
+
+    setAiLoading(true);
+
+    try {
+      const response = await fetch("/api/ai/request-assistant", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          description: form.description.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || "Unable to generate AI suggestions"
+        );
+      }
+
+      const suggestion = data as AIRequestSuggestion;
+
+      setForm((previous) => ({
+        ...previous,
+        title: suggestion.title,
+        description: suggestion.description,
+        category: suggestion.category,
+        priority: suggestion.priority,
+      }));
+
+      setAiReason(suggestion.reason);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate AI suggestions"
+      );
+    } finally {
+      setAiLoading(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -91,7 +158,9 @@ export default function CreateRequestForm() {
         throw new Error(data.detail || "Unable to create request");
       }
 
-      setSuccess(`Request REQ-${String(data.id).padStart(3, "0")} created successfully!`);
+      setSuccess(
+        `Request REQ-${String(data.id).padStart(3, "0")} created successfully!`
+      );
 
       setForm({
         title: "",
@@ -101,6 +170,7 @@ export default function CreateRequestForm() {
         workflow_id: "",
       });
 
+      setAiReason("");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong"
@@ -134,6 +204,51 @@ export default function CreateRequestForm() {
           </button>
         </div>
       )}
+
+      {/* AI Request Assistant */}
+      <div className="rounded-xl border border-purple-200 bg-purple-50 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-purple-900">
+              <Sparkles size={18} />
+              AI Request Assistant
+            </h3>
+            <p className="mt-1 text-xs text-purple-700">
+              Let AI improve your request and suggest its priority.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGenerateAI}
+            disabled={aiLoading || submitting}
+            className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {aiLoading ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <Sparkles size={16} />
+                Generate with AI
+              </>
+            )}
+          </button>
+        </div>
+
+        {aiReason && (
+          <div className="mt-3 rounded-lg border border-purple-200 bg-white p-3">
+            <p className="text-xs font-semibold text-purple-900">
+              AI Priority Recommendation
+            </p>
+            <p className="mt-1 text-xs text-gray-600">
+              {aiReason}
+            </p>
+          </div>
+        )}
+      </div>
 
       {/* Request Title */}
       <div>
@@ -250,7 +365,7 @@ export default function CreateRequestForm() {
       <div className="flex justify-end border-t border-gray-200 pt-5">
         <button
           type="submit"
-          disabled={submitting || loadingWorkflows || workflows.length === 0}
+          disabled={submitting || aiLoading || loadingWorkflows || workflows.length === 0}
           className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (

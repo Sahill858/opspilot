@@ -10,6 +10,7 @@ from app.api import auth, requests, approvals, workflows, users, organizations
 from app.api import notifications
 from app.api import activity_logs
 from app.api import analytics
+from app.api import ai
 
 app = FastAPI(
     title="OpsPilot API",
@@ -25,6 +26,7 @@ app.include_router(organizations.router)
 app.include_router(notifications.router)
 app.include_router(activity_logs.router)
 app.include_router(analytics.router)
+app.include_router(ai.router)
 
 @app.get("/health")
 def health_check():
