@@ -1,9 +1,15 @@
+
 import json
 
 from google import genai
 
 from app.core.config import settings
-from app.schemas.ai import AIRequestAssistantResponse
+from app.schemas.ai import (
+    AIRequestAssistantResponse,
+    AIRequestSummarizerResponse,
+    AIAnalyticsInput,
+    AIAnalyticsResponse,
+)
 
 
 async def generate_ai_response(prompt: str) -> str:
@@ -72,3 +78,119 @@ User description:
     result = json.loads(response.text)
 
     return AIRequestAssistantResponse.model_validate(result)
+
+
+async def summarize_request(
+    description: str,
+) -> AIRequestSummarizerResponse:
+    """Summarize a lengthy business request using Gemini."""
+
+    if not settings.GEMINI_API_KEY:
+        raise RuntimeError("Gemini API key is not configured")
+
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+    prompt = f"""
+You are an AI request summarizer for OpsPilot,
+a business workflow and request management application.
+
+Analyze the following employee request and generate:
+
+1. summary: A short overview in 1-2 sentences.
+2. main_problem: The primary issue or requirement.
+3. business_impact: How the issue affects work or business operations.
+4. recommended_action: A practical next step for the manager.
+
+Rules:
+- Use clear and professional business language.
+- Do not invent information.
+- If business impact is not specified, clearly say it is not specified.
+- Do not make approval decisions.
+- Recommendations are suggestions only.
+- Return valid JSON only.
+- Do not include Markdown code fences.
+
+Employee request:
+{description}
+"""
+
+    response = await client.aio.models.generate_content(
+        model=settings.GEMINI_MODEL,
+        contents=prompt,
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": AIRequestSummarizerResponse,
+        },
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty response")
+
+    result = json.loads(response.text)
+
+    return AIRequestSummarizerResponse.model_validate(result)
+
+
+# AI Analytics Insights
+async def generate_analytics_insights(
+    analytics: AIAnalyticsInput,
+) -> AIAnalyticsResponse:
+    """Generate insights from aggregated organization analytics."""
+
+    if not settings.GEMINI_API_KEY:
+        raise RuntimeError("Gemini API key is not configured")
+
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+    analytics_data = analytics.model_dump()
+
+    prompt = f"""
+You are an experienced business analytics assistant
+for OpsPilot, a workflow management application.
+
+Analyze the following aggregated analytics data:
+
+{json.dumps(analytics_data, indent=2)}
+
+Generate:
+
+1. overall_summary:
+   A concise summary of the organization's request and approval performance.
+
+2. key_insights:
+   Important patterns and observations supported by the data.
+
+3. potential_issues:
+   Possible bottlenecks or concerns that deserve investigation.
+
+4. recommendations:
+   Practical suggestions for improving workflow efficiency.
+
+Rules:
+- Base every observation on the supplied data.
+- Never invent missing information.
+- Do not claim that a trend is increasing or decreasing
+  unless the monthly data supports it.
+- Do not assume that pending requests are overdue.
+- If the dataset is empty, clearly mention insufficient data.
+- Do not make approval decisions or modify records.
+- Keep the language professional and easy to understand.
+- Return valid JSON only.
+- Do not include Markdown code fences.
+"""
+
+    response = await client.aio.models.generate_content(
+        model=settings.GEMINI_MODEL,
+        contents=prompt,
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": AIAnalyticsResponse,
+        },
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty response")
+
+    result = json.loads(response.text)
+
+    return AIAnalyticsResponse.model_validate(result)

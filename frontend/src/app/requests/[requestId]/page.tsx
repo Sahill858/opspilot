@@ -1,6 +1,7 @@
 
 import Sidebar from "@/components/dashboard/Sidebar";
 import { getAuthenticatedUser } from "@/lib/auth";
+import AIRequestSummarizer from "@/components/requests/AIRequestSummarizer";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
@@ -364,7 +365,8 @@ if (request.workflow_id) {
   )}
 </div>
 
-
+          {/* AI Request Summarizer */}
+<AIRequestSummarizer description={request.description} />
           {/* Request Description */}
           <div className="bg-white border border-gray-200 rounded-xl p-5 mb-5">
             <h2 className="text-base font-semibold text-gray-900 mb-2">

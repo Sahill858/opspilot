@@ -4,6 +4,7 @@ import AnalyticsCharts from "@/components/dashboard/AnalyticsCharts";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import AIAnalyticsInsights from "@/components/dashboard/AIAnalyticsInsights";
 import {
   FileText,
   Clock,
@@ -189,6 +190,7 @@ export default async function Home() {
             priorityDistribution={analytics.priority_distribution}
             approvalPerformance={analytics.approval_performance}
           />
+          <AIAnalyticsInsights />
 
           {/* Recent Requests */}
           <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
