@@ -9,6 +9,7 @@ from app.schemas.ai import (
     AIRequestSummarizerResponse,
     AIAnalyticsInput,
     AIAnalyticsResponse,
+    AIWorkflowRecommendationResponse,
 )
 
 
@@ -194,3 +195,75 @@ Rules:
     result = json.loads(response.text)
 
     return AIAnalyticsResponse.model_validate(result)
+
+
+# AI Workflow Recommendations
+async def generate_workflow_recommendations(
+    description: str,
+) -> AIWorkflowRecommendationResponse:
+    """Generate AI-powered workflow structure recommendations."""
+
+    if not settings.GEMINI_API_KEY:
+        raise RuntimeError("Gemini API key is not configured")
+
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+    prompt = f"""
+You are an experienced workflow architect for OpsPilot,
+a business workflow and request management application.
+
+The user wants to create a workflow for the following process:
+
+{description}
+
+Recommend a practical workflow with:
+
+1. A professional workflow name.
+2. A clear workflow description.
+3. A brief explanation of why this workflow structure is suitable.
+4. Between 1 and 5 sequential approval steps.
+
+Each step must contain:
+- step_order: Start at 1 and increase consecutively.
+- name: A short, meaningful step name.
+- approver_role: One of manager, approver, or admin.
+- reason: Why this role should handle this step.
+
+Rules:
+- Use only these roles: manager, approver, admin.
+- Never invent additional roles or specific employee identities.
+- Keep the workflow as simple as possible.
+- Use only steps that are reasonably necessary.
+- Do not invent company policies or approval limits.
+- If details are unclear, make reasonable suggestions and mention assumptions.
+- Recommendations are suggestions only.
+- Never create, update, or save workflows.
+- Never make actual approval decisions.
+- Return valid JSON only.
+- Do not include Markdown code fences.
+"""
+
+    response = await client.aio.models.generate_content(
+        model=settings.GEMINI_MODEL,
+        contents=prompt,
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": AIWorkflowRecommendationResponse,
+        },
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty response")
+
+    result = json.loads(response.text)
+
+    recommendation = AIWorkflowRecommendationResponse.model_validate(result)
+
+    # Ensure step ordering is consecutive and starts at 1.
+    expected_orders = list(range(1, len(recommendation.steps) + 1))
+    actual_orders = [step.step_order for step in recommendation.steps]
+
+    if actual_orders != expected_orders:
+        raise RuntimeError("Gemini returned invalid workflow step ordering")
+
+    return recommendation

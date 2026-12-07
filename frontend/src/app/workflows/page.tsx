@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import AIWorkflowBuilder from "@/components/workflows/AIWorkflowBuilder";
 import { cookies } from "next/headers";
 import Sidebar from "@/components/dashboard/Sidebar";
 import { getAuthenticatedUser } from "@/lib/auth";
@@ -73,7 +74,10 @@ export default async function WorkflowsPage() {
             Create Workflow
           </Link>
         </div>
-
+        {/* AI Workflow Builder */}
+{["admin", "manager"].includes(currentUser.role) && (
+  <AIWorkflowBuilder />
+)}
         {/* Summary */}
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-gray-200 bg-white p-5">

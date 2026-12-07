@@ -49,6 +49,57 @@ useEffect(() => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+// Load AI-generated workflow details from URL parameters
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+
+  const suggestedName = params.get("name");
+  const suggestedDescription = params.get("description");
+  const suggestedSteps = params.get("steps");
+
+  if (suggestedName) {
+    setName(suggestedName);
+  }
+
+  if (suggestedDescription) {
+    setDescription(suggestedDescription);
+  }
+
+  if (suggestedSteps) {
+    try {
+      const parsedSteps = JSON.parse(suggestedSteps) as Array<{
+        step_order?: number;
+        name?: string;
+        approver_role?: string;
+      }>;
+
+      const allowedRoles = ["manager", "approver", "admin"];
+
+      const validSteps = parsedSteps
+        .filter(
+          (step) =>
+            typeof step.name === "string" &&
+            step.name.trim().length > 0 &&
+            allowedRoles.includes(step.approver_role ?? "")
+        )
+        .sort(
+          (a, b) =>
+            (a.step_order ?? 0) - (b.step_order ?? 0)
+        )
+        .map((step) => ({
+          name: step.name!.trim(),
+          approver_role: step.approver_role!,
+        }));
+
+      if (validSteps.length > 0 && validSteps.length <= 5) {
+        setSteps(validSteps);
+      }
+    } catch {
+      setError("Unable to load AI-generated workflow steps.");
+    }
+  }
+}, []);
+
   // Add a new approval step
   const addStep = () => {
     setSteps([

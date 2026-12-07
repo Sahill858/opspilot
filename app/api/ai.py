@@ -19,6 +19,8 @@ from app.schemas.ai import (
     AIRequestSummarizerResponse,
     AIAnalyticsInput,
     AIAnalyticsResponse,
+    AIWorkflowRecommendationInput,
+    AIWorkflowRecommendationResponse,
 )
 
 from app.services.ai_service import (
@@ -26,6 +28,7 @@ from app.services.ai_service import (
     generate_request_suggestions,
     summarize_request,
     generate_analytics_insights,
+    generate_workflow_recommendations,
 )
 
 logger = logging.getLogger(__name__)
@@ -192,4 +195,47 @@ async def analytics_insights(
         raise HTTPException(
             status_code=502,
             detail="Unable to generate analytics insights",
+        )
+
+
+# AI Workflow Recommendations
+@router.post(
+    "/workflow-recommendations",
+    response_model=AIWorkflowRecommendationResponse,
+)
+async def workflow_recommendations(
+    data: AIWorkflowRecommendationInput,
+    current_user: User = Depends(get_current_user),
+):
+    # Only admins and managers can create workflows.
+    if current_user.role not in ("admin", "manager"):
+        raise HTTPException(
+            status_code=403,
+            detail="Only admins and managers can generate workflow recommendations",
+        )
+
+    try:
+        result = await generate_workflow_recommendations(
+            data.description
+        )
+        return result
+
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="AI service is not configured",
+        )
+
+    except ServerError:
+        logger.exception("Gemini service temporarily unavailable")
+        raise HTTPException(
+            status_code=503,
+            detail="AI service is temporarily unavailable. Please try again later.",
+        )
+
+    except Exception:
+        logger.exception("AI workflow recommendation failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to generate workflow recommendations",
         )

@@ -2,7 +2,6 @@
 from typing import Literal
 from pydantic import BaseModel, Field
 
-
 # AI Request Assistant
 class AIRequestAssistantInput(BaseModel):
     description: str = Field(
@@ -50,3 +49,27 @@ class AIAnalyticsResponse(BaseModel):
     key_insights: list[str]
     potential_issues: list[str]
     recommendations: list[str]
+
+
+class AIWorkflowRecommendationInput(BaseModel):
+    description: str = Field(
+        min_length=20,
+        max_length=2000,
+    )
+
+
+class AIWorkflowStepRecommendation(BaseModel):
+    step_order: int = Field(ge=1)
+    name: str = Field(min_length=2, max_length=100)
+    approver_role: Literal["manager", "approver", "admin"]
+    reason: str = Field(max_length=300)
+
+
+class AIWorkflowRecommendationResponse(BaseModel):
+    workflow_name: str = Field(max_length=150)
+    workflow_description: str = Field(max_length=500)
+    reasoning: str = Field(max_length=1000)
+    steps: list[AIWorkflowStepRecommendation] = Field(
+        min_length=1,
+        max_length=5,
+    )
